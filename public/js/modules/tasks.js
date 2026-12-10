@@ -32,7 +32,7 @@ ui.tasks.sel = ui.tasks.sel || new Set();
 const selN = () => ui.tasks.sel.size;
 function taskCard(t) {
   const ts = todayStr(), late = t.due && t.due < ts && t.col !== "done", sel = ui.tasks.sel.has(TaskOps.keyT(t.id)), nf = (t.files || []).length;
-  return `<div class="kcard ${t.col === "done" ? "done" : ""} ${t.pin ? "pinned" : ""} ${sel ? "sel" : ""}" draggable="true" data-id="${t.id}" data-act="openTask"><button class="ksel" data-act="taskSel" data-id="${t.id}" title="Selecionar" aria-pressed="${sel}">${sel ? ic("check", 12) : ""}</button><div class="kact"><button class="icon-btn pinb ${t.pin ? "on" : ""}" data-act="taskPin" data-id="${t.id}" title="${t.pin ? "Desafixar" : "Fixar no topo"}">${ic("pin", 13)}</button><button class="icon-btn ced" data-act="openTask" data-id="${t.id}" title="Editar tarefa">${ic("edit", 13)}</button></div><div class="tt">${esc(t.title)}</div>${subsHtml(t)}<div class="m">
+  return `<div class="kcard ${t.col === "done" ? "done" : ""} ${t.pin ? "pinned" : ""} ${sel ? "sel" : ""}" data-id="${t.id}" data-act="openTask"><button class="ksel" data-act="taskSel" data-id="${t.id}" title="Selecionar" aria-pressed="${sel}">${sel ? ic("check", 12) : ""}</button><div class="kact"><button class="icon-btn pinb ${t.pin ? "on" : ""}" data-act="taskPin" data-id="${t.id}" title="${t.pin ? "Desafixar" : "Fixar no topo"}">${ic("pin", 13)}</button><button class="icon-btn ced" data-act="openTask" data-id="${t.id}" title="Editar tarefa">${ic("edit", 13)}</button></div><div class="tt">${esc(t.title)}</div>${subsHtml(t)}<div class="m">
    ${t.prio ? `<span class="pill ${PRIO[t.prio].c}">${PRIO[t.prio].n}</span>` : ""}${t.tag ? `<span class="pill"><span class="dot" style="--c:${TAGS[t.tag].c}"></span>${TAGS[t.tag].n}</span>` : ""}
    ${t.due ? `<span class="pill ${late ? "bad" : ""}">${ic("calendar", 11)} ${t.due === ts ? "hoje" : fmtDay(t.due)}</span>` : ""}${t.rec && t.rec.freq !== "none" ? `<span class="pill">${ic("repeat", 11)} ${recLabel(t.rec)}</span>` : ""}${t.eventId ? `<span class="pill blue">${ic("clock", 11)} no calendário</span>` : ""}${nf ? `<span class="pill">${ic("clip", 11)} ${nf}</span>` : ""}</div></div>`;
 }
@@ -101,104 +101,144 @@ ACT.bulkDel = () => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && view === "tasks" && selN() && !$("#overlay .scrim") && !$("#dlg .dlg")) { ui.tasks.sel.clear(); render(); }
 });
-let dragSub = null, dragModal = null, dragTask = null;
+let dragSub = null, dragModal = null;
 const clearSubOver = () => $$(".sover").forEach((x) => x.classList.remove("sover"));
 function moveItem(arr, from, to) {
   if (from < 0 || to < 0 || from === to) return;
   arr.splice(to, 0, arr.splice(from, 1)[0]);
 }
+/* Subtarefas (no cartão e na janela da tarefa): arrastar nativo */
 document.addEventListener("dragstart", (e) => {
   const row = e.target.closest?.(".tsr"), grip = e.target.closest?.(".grip");
-  if (row || grip) {
-    e.stopPropagation();
-    e.dataTransfer.setData("text/plain", "sub");
-    e.dataTransfer.effectAllowed = "move";
-    if (row) {
-      dragSub = { t: row.dataset.t, s: row.dataset.s };
-      row.classList.add("dg");
-    } else {
-      dragModal = +grip.dataset.i;
-      e.dataTransfer.setDragImage(grip.closest("li"), 12, 12);
-    }
-    return;
-  }
-  const c = e.target.closest?.(".kcard");
-  if (c) {
-    dragTask = c.dataset.id;
-    e.dataTransfer.setData("text/plain", c.dataset.id);
-    e.dataTransfer.effectAllowed = "move";
-    c.classList.add("dg");
+  if (!row && !grip) return;
+  e.stopPropagation();
+  e.dataTransfer.setData("text/plain", "sub");
+  e.dataTransfer.effectAllowed = "move";
+  if (row) {
+    dragSub = { t: row.dataset.t, s: row.dataset.s };
+    row.classList.add("dg");
+  } else {
+    dragModal = +grip.dataset.i;
+    e.dataTransfer.setDragImage(grip.closest("li"), 12, 12);
   }
 });
-/* Para onde o cartão cai: dentro da coluna, antes do primeiro cartão cujo meio está abaixo do cursor. */
-function dropSpot(e) {
-  const col = e.target.closest?.(".kcol");
-  if (!col) return null;
-  const cards = $$(".kcard", col).filter((c) => c.dataset.id !== dragTask);
-  const before = cards.find((c) => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
-  return { col, before: before || null };
-}
-const clearIns = () => $$(".ins-b,.ins-end").forEach((x) => x.classList.remove("ins-b", "ins-end"));
 document.addEventListener("dragend", () => {
   dragSub = null;
   dragModal = null;
-  dragTask = null;
-  clearIns();
   clearSubOver();
   $$(".dg").forEach((x) => x.classList.remove("dg"));
-  $$(".kcol.drop").forEach((x) => x.classList.remove("drop"));
 });
 document.addEventListener("dragover", (e) => {
-  if (dragSub || dragModal != null) {
-    const r = dragSub ? e.target.closest?.(".tsr") : e.target.closest?.("#tsubs li");
-    clearSubOver();
-    if (r && (dragModal != null || r.dataset.t === dragSub.t)) {
-      e.preventDefault();
-      r.classList.add("sover");
-    }
-    return;
-  }
-  const sp = dragTask && dropSpot(e);
-  if (sp) {
+  if (!dragSub && dragModal == null) return;
+  const r = dragSub ? e.target.closest?.(".tsr") : e.target.closest?.("#tsubs li");
+  clearSubOver();
+  if (r && (dragModal != null || r.dataset.t === dragSub.t)) {
     e.preventDefault();
-    clearIns();
-    $$(".kcol.drop").forEach((x) => x !== sp.col && x.classList.remove("drop"));
-    sp.col.classList.add("drop");
-    (sp.before ? sp.before : sp.col.querySelector(".kadd")).classList.add(sp.before ? "ins-b" : "ins-end");
+    r.classList.add("sover");
   }
 });
 document.addEventListener("drop", (e) => {
-  if (dragSub || dragModal != null) {
-    const r = dragSub ? e.target.closest?.(".tsr") : e.target.closest?.("#tsubs li");
-    if (r) {
-      e.preventDefault();
-      if (dragModal != null) {
-        moveItem(dTaskSubs, dragModal, +r.dataset.i);
-        renderTSubs();
-      } else if (r.dataset.t === dragSub.t) {
-        const t = S.tasks.find((x) => x.id === dragSub.t);
-        if (t) {
-          moveItem(t.subs, t.subs.findIndex((x) => x.id === dragSub.s), t.subs.findIndex((x) => x.id === r.dataset.s));
-          save();
-          render();
-        }
+  if (!dragSub && dragModal == null) return;
+  const r = dragSub ? e.target.closest?.(".tsr") : e.target.closest?.("#tsubs li");
+  if (r) {
+    e.preventDefault();
+    if (dragModal != null) {
+      moveItem(dTaskSubs, dragModal, +r.dataset.i);
+      renderTSubs();
+    } else if (r.dataset.t === dragSub.t) {
+      const t = S.tasks.find((x) => x.id === dragSub.t);
+      if (t) {
+        moveItem(t.subs, t.subs.findIndex((x) => x.id === dragSub.s), t.subs.findIndex((x) => x.id === r.dataset.s));
+        save();
+        render();
       }
     }
-    dragSub = null;
-    dragModal = null;
-    clearSubOver();
-    return;
   }
-  const sp = dragTask && dropSpot(e);
-  if (!sp) return;
-  e.preventDefault();
-  const id = dragTask;
-  dragTask = null;
-  clearIns();
-  TaskOps.move(id, sp.before ? sp.before.dataset.id : "", false, sp.col.dataset.col);
-  save();
-  render();
+  dragSub = null;
+  dragModal = null;
+  clearSubOver();
 });
+
+/* Cartões: arrastar com ponteiro (mouse, caneta e toque). Funciona onde o arrastar nativo do navegador falha.
+   Mouse: arraste pelo cartão. Toque: segure ~0,3 s e arraste. Esc cancela. */
+let pd = null, pdClickBlock = 0;
+const pdClear = () => {
+  if (!pd) return;
+  clearTimeout(pd.timer);
+  clearInterval(pd.scroll);
+  pd.ghost && pd.ghost.remove();
+  pd.card.classList.remove("dg");
+  document.body.classList.remove("dnd-task");
+  $$(".ins-b,.ins-end").forEach((x) => x.classList.remove("ins-b", "ins-end"));
+  $$(".kcol.drop").forEach((x) => x.classList.remove("drop"));
+  pd = null;
+};
+function pdSpot(x, y) {
+  const el = document.elementFromPoint(x, y), col = el && el.closest(".kcol");
+  if (!col) return null;
+  const before = $$(".kcard", col).filter((c) => c.dataset.id !== pd.id).find((c) => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; });
+  return { col, before: before || null };
+}
+function pdStart() {
+  if (!pd || pd.started) return;
+  pd.started = true;
+  const r = pd.card.getBoundingClientRect(), g = pd.card.cloneNode(true);
+  g.className = "kcard kghost";
+  g.style.cssText = "position:fixed;left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;pointer-events:none;z-index:300";
+  document.body.appendChild(g);
+  pd.ghost = g; pd.offX = pd.x0 - r.left; pd.offY = pd.y0 - r.top;
+  pd.card.classList.add("dg");
+  document.body.classList.add("dnd-task");
+  if (navigator.vibrate && pd.touch) try { navigator.vibrate(12); } catch {}
+  const main = $("#main");
+  pd.scroll = setInterval(() => {
+    if (!pd || !main) return;
+    const mr = main.getBoundingClientRect(), y = pd.y;
+    if (y < mr.top + 60) main.scrollTop -= 14; else if (y > mr.bottom - 60) main.scrollTop += 14;
+  }, 30);
+}
+document.addEventListener("pointerdown", (e) => {
+  if (e.button > 0 || view !== "tasks" || pd) return;
+  const card = e.target.closest(".kcard");
+  if (!card || e.target.closest("button,input,textarea,select,a,summary,.tsr,.ksel,.kact")) return;
+  pd = { id: card.dataset.id, card, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, started: false, touch: e.pointerType === "touch", pid: e.pointerId };
+  if (pd.touch) pd.timer = setTimeout(pdStart, 300);
+});
+document.addEventListener("pointermove", (e) => {
+  if (!pd || e.pointerId !== pd.pid) return;
+  pd.x = e.clientX; pd.y = e.clientY;
+  if (!pd.started) {
+    const d = Math.hypot(e.clientX - pd.x0, e.clientY - pd.y0);
+    if (pd.touch) { if (d > 10) pdClear(); return; }
+    if (d > 6) pdStart(); else return;
+  }
+  e.preventDefault();
+  pd.ghost.style.left = e.clientX - pd.offX + "px";
+  pd.ghost.style.top = e.clientY - pd.offY + "px";
+  $$(".ins-b,.ins-end").forEach((x) => x.classList.remove("ins-b", "ins-end"));
+  $$(".kcol.drop").forEach((x) => x.classList.remove("drop"));
+  const sp = pdSpot(e.clientX, e.clientY);
+  if (!sp) return;
+  sp.col.classList.add("drop");
+  (sp.before || sp.col.querySelector(".kadd")).classList.add(sp.before ? "ins-b" : "ins-end");
+}, { passive: false });
+document.addEventListener("touchmove", (e) => { if (pd && pd.started) e.preventDefault(); }, { passive: false });
+document.addEventListener("pointerup", (e) => {
+  if (!pd || e.pointerId !== pd.pid) return;
+  if (!pd.started) { pdClear(); return; }
+  const sp = pdSpot(e.clientX, e.clientY), id = pd.id;
+  pdClickBlock = Date.now();
+  pdClear();
+  if (sp) {
+    TaskOps.move(id, sp.before ? sp.before.dataset.id : "", false, sp.col.dataset.col);
+    save();
+    render();
+  }
+});
+document.addEventListener("pointercancel", () => pdClear());
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pd) pdClear(); });
+document.addEventListener("click", (e) => { if (Date.now() - pdClickBlock < 80) { e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener("contextmenu", (e) => { if (pd && pd.started) e.preventDefault(); });
 let dTask = null;
 ACT.newTask = () => openTask(null);
 ACT.openTask = (el, e) => {
@@ -211,6 +251,7 @@ function openTask(id) {
   dTaskSubs = clone(t.subs || []);
   dTaskFiles = clone(t.files || []);
   dTaskFilesOrig = clone(t.files || []);
+  dTaskSubFilesOrig = (t.subs || []).flatMap((x) => (x.files || []).map((f) => f.id));
   const ev = t.eventId && S.events.find((x) => x.id === t.eventId), sd = ev ? ev.start.slice(0, 10) : t.due || todayStr(), st = ev ? ev.start.slice(11, 16) : "09:00", dur = ev ? Math.round((wd(ev.end) - wd(ev.start)) / 6e4) : 60;
   modal(`<form data-form="task"><h2>${id ? "Editar tarefa" : "Nova tarefa"}</h2><label class="field"><span>Título</span><input type="text" name="title" value="${esc(t.title)}" required></label>
   <div class="grid3 wide1"><label class="field"><span>Coluna</span><select name="col">${KCOLS.map(([k, n]) => `<option value="${k}" ${t.col === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>
@@ -246,6 +287,8 @@ SUBMIT.task = (f, fd) => {
     subAuto(n);
   }
   dTaskFilesOrig.filter((f) => !dTaskFiles.some((x) => x.id === f.id)).forEach((f) => Files.remove(f.id));
+  const subIds = new Set(dTaskSubs.flatMap((x) => (x.files || []).map((f) => f.id)));
+  dTaskSubFilesOrig.filter((id) => !subIds.has(id)).forEach((id) => Files.remove(id));
   save();
   closeModal();
   render();
@@ -299,11 +342,11 @@ ACT.taskDel = () => {
     render();
   }, { yes: "Excluir" });
 };
-let dTaskSubs = [], dTaskFiles = [], dTaskFilesOrig = [];
+let dTaskSubs = [], dTaskFiles = [], dTaskFilesOrig = [], dTaskSubFilesOrig = [];
 function subsHtml(t) {
   const { n, d } = subCount(t);
   if (!n) return "";
-  const row = (x) => { const on = ui.tasks.sel.has(TaskOps.keyS(t.id, x.id)); return `<div class="tsr ${on ? "son" : ""}" draggable="true" data-act="subToggle" data-t="${t.id}" data-s="${x.id}"><input type="checkbox" tabindex="-1" ${x.d ? "checked" : ""}><span class="${x.d ? "x" : ""}">${esc(x.t)}</span><button class="ksel ssel" data-act="subSel" data-t="${t.id}" data-s="${x.id}" title="Selecionar subtarefa">${on ? ic("check", 11) : ""}</button></div>`; };
+  const row = (x) => { const on = ui.tasks.sel.has(TaskOps.keyS(t.id, x.id)); return `<div class="tsr ${on ? "son" : ""}" draggable="true" data-act="subToggle" data-t="${t.id}" data-s="${x.id}"><input type="checkbox" tabindex="-1" ${x.d ? "checked" : ""}><span class="${x.d ? "x" : ""}">${esc(x.t)}${(x.files || []).length ? ` <span class="sfc">${ic("clip", 11)}${x.files.length}</span>` : ""}</span><button class="ksel ssel" data-act="subSel" data-t="${t.id}" data-s="${x.id}" title="Selecionar subtarefa">${on ? ic("check", 11) : ""}</button></div>`; };
   const open = t.subs.filter((x) => !x.d), done = t.subs.filter((x) => x.d);
   return `<div class="tsub"><div class="bar-t ${d === n ? "" : "w"}"><i style="width:${d / n * 100}%"></i></div><span class="sm muted">${d}/${n}</span></div>
    <div class="tsub-list">${open.slice(0, 5).map(row).join("")}${open.length > 5 ? `<div class="sm muted">+${open.length - 5} pendente${open.length - 5 > 1 ? "s" : ""}</div>` : ""}${done.length ? `<details class="tdone" data-act="nop" ${ui.tasks.openDone?.[t.id] ? "open" : ""} data-id="${t.id}"><summary>${done.length} concluída${done.length > 1 ? "s" : ""}</summary>${done.map(row).join("")}</details>` : ""}</div>`;
@@ -320,7 +363,7 @@ ACT.subToggle = (el, e) => {
 function renderTSubs() {
   const u = $("#tsubs");
   if (!u) return;
-  const li = (s, i) => `<li data-i="${i}">${s.d ? "" : `<span class="grip" draggable="true" data-i="${i}" title="Arraste para reordenar">⋮⋮</span>`}<input type="checkbox" data-ch="tsubChk" data-i="${i}" ${s.d ? "checked" : ""}><input type="text" class="grow sub-edit ${s.d ? "muted" : ""}" value="${esc(s.t)}" data-in="tsubTxt" data-i="${i}" title="Editar subtarefa"><button type="button" class="icon-btn" data-act="tsubDel" data-i="${i}">${ic("x", 13)}</button></li>`;
+  const li = (s, i) => `<li data-i="${i}">${s.d ? "" : `<span class="grip" draggable="true" data-i="${i}" title="Arraste para reordenar">⋮⋮</span>`}<input type="checkbox" data-ch="tsubChk" data-i="${i}" ${s.d ? "checked" : ""}><input type="text" class="grow sub-edit ${s.d ? "muted" : ""}" value="${esc(s.t)}" data-in="tsubTxt" data-i="${i}" title="Editar subtarefa">${(s.files || []).map((f, k) => `<span class="sfile"><img class="sfthumb" data-fid="${f.id}" data-act="fileOpen" data-name="${esc(f.name)}" alt="" title="Abrir imagem"><button type="button" class="icon-btn" data-act="sfileDel" data-i="${i}" data-k="${k}" title="Remover imagem">${ic("x", 11)}</button></span>`).join("")}<button type="button" class="icon-btn" data-act="tsubDel" data-i="${i}">${ic("x", 13)}</button></li>`;
   const idx = dTaskSubs.map((s, i) => [s, i]), done = idx.filter(([s]) => s.d), open = idx.filter(([s]) => !s.d);
   u.innerHTML = open.map(([s, i]) => li(s, i)).join("");
   const box = $("#tsubsDoneBox");
@@ -329,7 +372,32 @@ function renderTSubs() {
   $("#tsubsDone").innerHTML = done.map(([s, i]) => li(s, i)).join("");
   const d = done.length;
   $("#tprog").textContent = dTaskSubs.length ? `(${d}/${dTaskSubs.length})` : "";
+  Files.resolve($("#overlay"));
 }
+/* Colar imagem (Ctrl+V) na janela da tarefa: na checklist vai para o item; nas notas ou em qualquer outro campo, para os anexos. */
+document.addEventListener("paste", async (e) => {
+  const form = $("#overlay form[data-form=task]");
+  if (!form || !form.contains(e.target)) return;
+  const imgs = [...((e.clipboardData && e.clipboardData.files) || [])].filter((f) => f.type.startsWith("image/"));
+  if (!imgs.length) return;
+  e.preventDefault();
+  const li = e.target.closest && e.target.closest("#tsubs li, #tsubsDone li"), onNew = e.target.id === "tsubIn";
+  let target = li ? dTaskSubs[+li.dataset.i] : null;
+  if (onNew) {
+    target = { id: uid(), t: e.target.value.trim() || "Imagem colada", d: false, files: [] };
+    dTaskSubs.push(target);
+    e.target.value = "";
+  }
+  for (const f of imgs) {
+    try {
+      const m = await Files.put(f.name && f.name !== "image.png" ? f : new File([f], "imagem-" + new Date().toISOString().slice(11, 19).replace(/:/g, "") + ".png", { type: f.type }));
+      if (target) (target.files = target.files || []).push(m); else dTaskFiles.push(m);
+    } catch (x) { toast(x.message || "Não foi possível anexar", true); }
+  }
+  renderTSubs(); renderTFiles();
+  toast(target ? "Imagem colada no item da checklist" : "Imagem anexada à tarefa");
+});
+ACT.sfileDel = (el) => { const s = dTaskSubs[+el.dataset.i]; if (s && s.files) s.files.splice(+el.dataset.k, 1); renderTSubs(); };
 ACT.tsubAdd = () => {
   const i = $("#tsubIn");
   if (!i || !i.value.trim()) return;

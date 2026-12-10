@@ -56,3 +56,10 @@
 .tdone-box{margin-bottom:6px;background:#f5f7fb;border-radius:8px;padding:2px 8px}
 .tdone-box>summary{cursor:pointer;font-size:12px;color:var(--ink3);padding:5px 2px;user-select:none}
 .tdone-box .sub-edit{text-decoration:line-through}
+.kcard{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.kcard .tsr,.kcard .tt{user-select:text}
+.kghost{opacity:.92;box-shadow:0 16px 36px rgba(0,0,0,.28);transform:rotate(1.2deg);cursor:grabbing;margin:0}
+body.dnd-task,body.dnd-task *{cursor:grabbing!important;user-select:none!important}
+.sfile{display:inline-flex;align-items:center;gap:2px;margin-left:4px}
+.sfthumb{width:30px;height:30px;object-fit:cover;border-radius:6px;background:#eef2f7;cursor:pointer}
+.sfc{display:inline-flex;align-items:center;gap:2px;color:var(--ink3);font-size:11px}

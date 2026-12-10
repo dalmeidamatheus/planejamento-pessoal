@@ -88,6 +88,7 @@ const TaskOps = (() => {
     if (!t) return;
     if (t.eventId) S.events = S.events.filter((x) => x.id !== t.eventId);
     (t.files || []).forEach((f) => Files.remove(f.id));
+    (t.subs || []).forEach((x) => (x.files || []).forEach((f) => Files.remove(f.id)));
     S.tasks = S.tasks.filter((x) => x.id !== id);
   }
   /* Seleção múltipla: chaves "t:<idTarefa>" e "s:<idTarefa>:<idSubtarefa>" */

@@ -31,6 +31,7 @@ const NoteDoc = (() => {
       t.innerHTML = "<h2>Transcrição</h2>";
       root.appendChild(t);
     }
+    if (!t.nextElementSibling) { const sp = document.createElement("p"); sp.innerHTML = "<br>"; t.after(sp); }
     return t;
   }
   /** Acrescenta um trecho final reconhecido. */
@@ -38,7 +39,8 @@ const NoteDoc = (() => {
     const t = tbox(root);
     t.querySelectorAll(".interim").forEach((x) => x.remove());
     let p = [...t.querySelectorAll(":scope > p[data-t]")].pop();
-    if (!p || f.newPara) {
+    const sel = window.getSelection && getSelection(), editing = p && sel && sel.rangeCount && p.contains(sel.anchorNode);
+    if (!p || f.newPara || editing) {
       p = document.createElement("p");
       p.dataset.t = mmss(f.t);
       p.textContent = f.text;

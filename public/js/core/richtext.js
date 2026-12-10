@@ -405,6 +405,7 @@ const RT = (() => {
         const r = await OCR.run(f), t = r.text;
         if (!t) { notify("Não encontrei texto nessa imagem", true); return; }
         html(OCR.toHtml(t) + "<p><br></p>");
+        if (convertMath(el)) { renderMath(el); changed(); }
         notify("Texto transcrito para a nota (" + r.provider + ")");
       } catch (e) { notify("Não consegui ler a imagem (verifique a internet)", true); }
     });
@@ -476,6 +477,24 @@ const RT = (() => {
       const im = e.target.closest && e.target.closest("img,video");
       imgBar(im && !readonly ? im : null);
     });
+    /* Transcreve o texto (e fórmulas) de uma imagem já anexada na nota e coloca logo abaixo dela. */
+    async function readImage(im) {
+      const blob = im.dataset.fid && await Files.blob(im.dataset.fid);
+      if (!blob) { notify("Imagem indisponível neste aparelho", true); return; }
+      notify("Lendo o texto da imagem…");
+      try {
+        const r = await OCR.run(new File([blob], "imagem.jpg", { type: blob.type || "image/jpeg" }));
+        if (!r.text) { notify("Não encontrei texto nessa imagem", true); return; }
+        const holder = document.createElement("div");
+        holder.innerHTML = OCR.toHtml(r.text);
+        convertMath(holder);
+        const blk = im.closest("p,div,li,figure") || im;
+        const after = blk.parentElement === el ? blk : el.lastElementChild;
+        [...holder.childNodes].reverse().forEach((n) => after.after(n));
+        renderMath(el); changed();
+        notify("Texto transcrito abaixo da imagem (" + r.provider + ")");
+      } catch { notify("Não consegui ler a imagem (verifique a internet)", true); }
+    }
     function imgBar(m) {
       $$(".rt-imgbar", host).forEach((x) => x.remove());
       el.querySelectorAll(".sel").forEach((x) => x.classList.remove("sel"));
@@ -484,13 +503,14 @@ const RT = (() => {
       m.classList.add("sel");
       const b = document.createElement("div");
       b.className = "rt-imgbar"; b.dataset.ui = "1";
-      b.innerHTML = [25, 50, 75, 100].map((p) => `<button type="button" data-w="${p}">${p}%</button>`).join("") + '<button type="button" data-w="del" title="Remover"></button>';
+      b.innerHTML = [25, 50, 75, 100].map((p) => `<button type="button" data-w="${p}">${p}%</button>`).join("") + (m.tagName === "IMG" && m.dataset.fid ? '<button type="button" data-w="ocr" title="Transcrever o texto e as fórmulas desta imagem">Ler texto</button>' : "") + '<button type="button" data-w="del" title="Remover">' + ic("trash", 13) + '</button>';
       const r = m.getBoundingClientRect(), h = host.getBoundingClientRect();
       b.style.top = Math.max(4, r.top - h.top + 6) + "px"; b.style.left = Math.max(4, r.left - h.left + 6) + "px";
       b.addEventListener("mousedown", (e) => e.preventDefault());
       b.addEventListener("click", (e) => {
         const w = e.target.closest("[data-w]");
         if (!w || !imgSel) return;
+        if (w.dataset.w === "ocr") { const im = imgSel; imgBar(null); readImage(im); return; }
         if (w.dataset.w === "del") imgSel.remove(); else imgSel.style.width = w.dataset.w + "%";
         imgBar(null); changed();
       });

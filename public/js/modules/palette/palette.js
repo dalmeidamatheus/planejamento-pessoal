@@ -153,6 +153,7 @@ ACT.quick = () => openPalette();
 
 /* Comando por voz na barra de busca: fala → texto → cria na hora (nota, tarefa, evento, gasto…) ou mostra os resultados. */
 let palVoice = null;
+ACT.voiceQuick = () => { openPalette(); setTimeout(ACT.palMic, 60); };
 ACT.palMic = () => {
   const btn = $(".palmic"), inp = $("#palIn");
   if (palVoice) { try { palVoice.stop(); } catch {} return; }

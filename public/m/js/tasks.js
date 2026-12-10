@@ -201,6 +201,18 @@ INP.tkFileAdd = async (el) => {
   }
   $("#tk-files").innerHTML = tkFilesHtml();
 };
+/* Colar imagem na tarefa (teclado/área de transferência): vai para os anexos */
+document.addEventListener("paste", async (e) => {
+  if (!dTk || !$("#tk-files") || !$("#tk-files").closest("form").contains(e.target)) return;
+  const imgs = [...((e.clipboardData && e.clipboardData.files) || [])].filter((f) => f.type.startsWith("image/"));
+  if (!imgs.length) return;
+  e.preventDefault();
+  for (const f of imgs) {
+    try { const m = await Files.put(f); dTk.files.push(m); dTk.added.push(m.id); } catch (x) { toast(x.message || "Não foi possível anexar", true); }
+  }
+  $("#tk-files").innerHTML = tkFilesHtml();
+  toast("Imagem anexada à tarefa");
+});
 ACT.tkFileDel = (el) => { dTk.files = dTk.files.filter((f) => f.id !== el.dataset.fid); $("#tk-files").innerHTML = tkFilesHtml(); };
 ACT.fileOpen = (el, e) => { e.preventDefault(); Files.open(el.dataset.fid, el.dataset.name); };
 SUBMIT.mTask = (f, fd) => {

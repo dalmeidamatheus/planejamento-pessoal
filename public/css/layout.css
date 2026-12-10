@@ -39,3 +39,7 @@ table.tb{width:100%;border-collapse:collapse}
 .tb tr.cl.sel td,.tb tr.cl.sel:hover td{background:var(--accent-bg)}
 .tb input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
 .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.search-row{display:flex;gap:6px}.search-row .search-btn{flex:1;min-width:0}
+.mic-btn{flex:none;width:36px;height:36px;border:1px solid var(--line);background:#f5f7fb;border-radius:10px;color:var(--ink2);display:grid;place-items:center;cursor:pointer}
+.mic-btn:hover{border-color:#cbd5e1;color:var(--ink)}

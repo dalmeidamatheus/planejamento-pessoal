@@ -3,7 +3,7 @@ const NAV = [["home", "Início", "home"], ["calendar", "Calendário", "calendar"
 function shell() {
   $("#app").innerHTML = `<div class="shell"><aside class="side">
    <div class="brand"><span class="logo"></span><span>Norte</span></div>
-   <button class="search-btn" data-act="palette">${ic("search")}<span>Buscar ou criar…</span><kbd>Ctrl K</kbd></button>
+   <div class="search-row"><button class="search-btn" data-act="palette">${ic("search")}<span>Buscar ou criar…</span><kbd>Ctrl K</kbd></button><button class="mic-btn" data-act="voiceQuick" title="Falar um comando: “nota comprar pão”, “tarefa enviar proposta”, “reunião amanhã 14h”" aria-label="Comando por voz">${ic("mic", 16)}</button></div>
    <nav class="nav">${NAV.map(([k, n, i], x) => `<a href="#/${k}" data-v="${k}" title="Alt+${x + 1}">${ic(i)}<span>${n}</span></a>`).join("")}</nav>
    <div class="clocks" id="clocks"></div>
    <div class="side-foot"><div class="who"><span class="av">${esc(user.email[0])}</span><span>${esc(user.email)}</span></div>
@@ -17,6 +17,8 @@ function shell() {
 function render() {
   if (!user || !S) return;
   if (!$("#main")) shell();
+  /* gravando e anotando ao mesmo tempo: não recria a tela (e o cursor) enquanto você digita na nota */
+  if (typeof REC !== "undefined" && REC.on && view === "notes" && typeof NED !== "undefined" && NED && NED.el.isConnected && document.activeElement === NED.el) { updateBell(); return; }
   const v = VIEWS[view] ? view : "home";
   $("#title").textContent = TITLES[v];
   $$(".nav a").forEach((a) => a.classList.toggle("on", a.dataset.v === v));
