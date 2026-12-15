@@ -74,15 +74,63 @@ const Files = (() => {
       else if (!el.dataset.missing) { el.dataset.missing = "1"; el.title = "Arquivo indisponível neste aparelho"; el.classList.add("fmissing"); }
     }));
   }
-  async function open(id, name) {
-    const u = await url(id);
-    if (!u) { toast("Arquivo indisponível neste aparelho", true); return; }
+  /* Visualizador interno: imagem, vídeo, áudio e PDF abrem aqui, dentro da plataforma (sem baixar nem abrir outra aba).
+     Outros tipos de arquivo são baixados. group = lista de imagens para passar com as setas. */
+  let viewer = null;
+  const closeViewer = () => { if (viewer) { viewer.remove(); viewer = null; document.removeEventListener("keydown", viewKey, true); } };
+  function viewKey(e) {
+    if (!viewer) return;
+    if (e.key === "Escape") { e.stopPropagation(); closeViewer(); }
+    else if (e.key === "ArrowRight" && viewer._go) viewer._go(1);
+    else if (e.key === "ArrowLeft" && viewer._go) viewer._go(-1);
+  }
+  function download(u, name) {
     const a = document.createElement("a");
-    a.href = u; a.target = "_blank"; a.rel = "noopener";
-    if (name) a.download = name;
+    a.href = u; a.download = name || "arquivo"; a.rel = "noopener";
     document.body.appendChild(a); a.click(); a.remove();
+  }
+  async function open(id, name, group) {
+    const list = (group && group.length ? group : [{ id, name }]);
+    let i = Math.max(0, list.findIndex((x) => x.id === id));
+    closeViewer();
+    const v = document.createElement("div");
+    v.className = "fview";
+    v.innerHTML = '<div class="fv-bar"><b class="fv-name"></b><span class="fv-n"></span><span class="grow"></span><button type="button" class="fv-b" data-a="dl" title="Baixar">' + ic("clip", 16) + ' Baixar</button><button type="button" class="fv-b" data-a="x" title="Fechar (Esc)" aria-label="Fechar">' + ic("x", 18) + '</button></div><div class="fv-stage"><button type="button" class="fv-nav fv-prev" data-a="prev" aria-label="Anterior">' + ic("left", 22) + '</button><div class="fv-body"></div><button type="button" class="fv-nav fv-next" data-a="next" aria-label="Próxima">' + ic("right", 22) + '</button></div>';
+    document.body.appendChild(v);
+    viewer = v;
+    document.addEventListener("keydown", viewKey, true);
+    let cur = null;
+    const show = async () => {
+      const it = list[i], body = v.querySelector(".fv-body");
+      v.querySelector(".fv-name").textContent = it.name || "";
+      v.querySelector(".fv-n").textContent = list.length > 1 ? (i + 1) + " / " + list.length : "";
+      v.classList.toggle("multi", list.length > 1);
+      body.innerHTML = '<div class="fv-load">Abrindo…</div>';
+      const blob = await Files.blob(it.id), u = blob ? await url(it.id) : "";
+      if (v !== viewer) return;
+      if (!u) { body.innerHTML = '<div class="fv-load">Arquivo indisponível neste aparelho</div>'; cur = null; return; }
+      const t = (blob.type || "").toLowerCase();
+      cur = { u, name: it.name };
+      if (t.startsWith("image/")) body.innerHTML = '<img class="fv-img" alt="">';
+      else if (t.startsWith("video/")) body.innerHTML = '<video class="fv-vid" controls playsinline></video>';
+      else if (t.startsWith("audio/")) body.innerHTML = '<audio controls></audio>';
+      else if (t === "application/pdf") body.innerHTML = '<iframe class="fv-pdf" title="PDF"></iframe>';
+      else { closeViewer(); download(u, it.name); toast("Este tipo de arquivo não tem visualização: baixando."); return; }
+      const el = body.firstElementChild;
+      el.src = u;
+      if (el.tagName === "IMG") el.addEventListener("click", () => el.classList.toggle("zoom"));
+    };
+    v._go = (d) => { if (list.length > 1) { i = (i + d + list.length) % list.length; show(); } };
+    v.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-a]"), a = b && b.dataset.a;
+      if (a === "x" || e.target === v || e.target.classList.contains("fv-stage") || e.target.classList.contains("fv-body")) closeViewer();
+      else if (a === "prev") v._go(-1);
+      else if (a === "next") v._go(1);
+      else if (a === "dl" && cur) download(cur.u, cur.name);
+    });
+    await show();
   }
   const size = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
   const icon = (t = "") => ic(t.startsWith("image/") ? "image" : t.startsWith("video/") ? "video" : t.startsWith("audio/") ? "music" : "file", 18);
-  return { put, url, blob, remove, resolve, open, size, icon, MAX };
+  return { put, url, blob, remove, resolve, open, close: closeViewer, size, icon, MAX };
 })();

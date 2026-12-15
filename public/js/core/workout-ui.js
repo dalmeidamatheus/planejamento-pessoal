@@ -73,7 +73,7 @@ const WU = (() => {
     const l = Workout.exLog(e, x), n = Math.min(l.sets || 0, x.sets), done = n >= x.sets, last = Workout.lastLoad(x, dt, d.id);
     const meta = [x.sets + " × " + x.reps, x.rest ? "descanso " + fmtRest(x.rest) : "", last ? "última vez: " + esc(last.load) + " kg" : ""].filter(Boolean).join(" · ");
     return `<div class="wk-ex ${done ? "done" : ""}"><button class="wk-thumb" data-act="wkInfo" data-id="${x.id}" aria-label="Ver como fazer ${esc(x.name)}">${thumb(x)}</button>
-     <div class="wk-main"><div class="wk-t"><b>${esc(x.name)}</b>${done ? `<span class="wk-ok">${ic("check", 14)}</span>` : ""}</div>
+     <div class="wk-main"><div class="wk-t"><b>${esc(x.name)}</b>${done ? `<span class="wk-ok">${ic("check", 14)}</span>` : ""}<button class="icon-btn wk-pen" data-act="wkInfo" data-id="${x.id}" aria-label="Editar exercício" title="Editar exercício">${ic("edit", 14)}</button></div>
       <div class="wk-s">${meta}${x.note ? ` · <i>${esc(x.note)}</i>` : ""}</div>
       <div class="wk-sets">${Array.from({ length: x.sets }, (_, i) => `<button class="wk-set ${i < n ? "on" : ""}" data-act="wkSet" data-id="${x.id}" data-i="${i}" aria-label="Série ${i + 1}">${i < n ? ic("check", 16) : i + 1}</button>`).join("")}</div>
       <div class="wk-row"><button class="btn ${done ? "" : "primary"} wk-next" data-act="wkNext" data-id="${x.id}" ${done ? "disabled" : ""}>${done ? "Concluído" : n ? "Série " + (n + 1) + " concluída" : "Série concluída"}</button><label class="wk-load"><input type="number" inputmode="decimal" step="0.5" min="0" placeholder="0" value="${esc(l.load || "")}" data-in="wkLoad" data-id="${x.id}" aria-label="Carga em kg"> kg</label></div></div></div>`;
@@ -84,7 +84,7 @@ const WU = (() => {
     const dt = date(), d = curDay(), e = Workout.entry(dt, d.id), pr = Workout.progress(d, e), hist = Workout.history(8), isToday = dt === todayStr();
     return `<div class="wk">
     <div class="wk-bar2"><div class="row" style="gap:6px"><button class="icon-btn" data-act="wkShift" data-n="-1" aria-label="Dia anterior">${ic("left")}</button><b class="wk-date">${isToday ? "Hoje" : esc(fmtDayL(dt))} <span class="muted sm">${fmtDay(dt)}</span></b><button class="icon-btn" data-act="wkShift" data-n="1" aria-label="Próximo dia">${ic("right")}</button>${isToday ? "" : `<button class="btn sm" data-act="wkToday">Hoje</button>`}</div>
-     <select class="grow" data-ch="wkDay" aria-label="Treino do dia">${p.days.map((x) => `<option value="${x.id}" ${x.id === d.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select><button class="btn sm ghost" data-act="wkReplace">Trocar plano</button></div>
+     <select class="grow" data-ch="wkDay" aria-label="Treino do dia">${p.days.map((x) => `<option value="${x.id}" ${x.id === d.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select><button class="icon-btn" data-act="wkEditPlan" aria-label="Editar treino" title="Editar treino">${ic("edit", 16)}</button><button class="btn sm ghost" data-act="wkReplace">Trocar plano</button></div>
     <div class="wk-card wk-prog"><div class="wk-pct"><b>${pr.pct}%</b><span>${e && e.finished ? "treino finalizado" : "concluído"}</span></div><div class="grow"><div class="wk-bar"><i style="width:${pr.pct}%"></i></div>
       <div class="wk-sub">${pr.done} de ${pr.total} séries · ${pr.exLeft ? "faltam " + pr.exLeft + " exercício" + (pr.exLeft > 1 ? "s" : "") : "todos os exercícios feitos"}${pr.setsLeft ? " (" + pr.setsLeft + " série" + (pr.setsLeft > 1 ? "s" : "") + ")" : ""}</div>
       <div class="wk-actions">${pr.setsLeft ? `<button class="btn" data-act="wkAll">${ic("check", 15)} Completar treino inteiro</button>` : ""}${e && e.finished ? `<button class="btn" data-act="wkReopen">Reabrir treino</button>` : `<button class="btn primary" data-act="wkFinish" ${pr.done ? "" : "disabled"}>Finalizar treino</button>`}</div></div></div>
@@ -158,15 +158,17 @@ const WU = (() => {
      <div class="wk-bigbox">${thumb(x, true)}</div>
      ${ex ? `<div class="sm"><b>${esc(ex.name)}</b>${muscles ? " · " + esc(muscles) : ""}${ex.equipment ? " · " + esc(ex.equipment) : ""}</div>` : `<div class="sm muted">${x.noImg ? "Não encontrei uma imagem para este exercício. Use “Trocar imagem”." : "Carregando imagem…"}</div>`}
      ${ex && ex.instructions.length ? `<details class="wk-det"><summary>Como executar (inglês)</summary><ol>${ex.instructions.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></details>` : ""}
-     <div class="wk-edit"><label>Séries<input type="number" id="wkEs" min="1" max="20" value="${x.sets}"></label><label>Repetições<input type="text" id="wkEr" value="${esc(x.reps)}"></label><label>Descanso (s)<input type="number" id="wkEd" min="0" max="600" step="5" value="${x.rest || ""}"></label></div>
-     <details class="wk-det"><summary>Trocar imagem</summary><input type="search" class="wk-q" id="wkQ" placeholder="Buscar em português ou inglês (ex.: supino, squat)" data-in="wkSearch"><div id="wkRes" class="wk-res"></div></details>
+     <label class="wk-fl">Nome do exercício<input type="text" id="wkEn" value="${esc(x.name)}"></label><div class="wk-edit"><label>Séries<input type="number" id="wkEs" min="1" max="20" value="${x.sets}"></label><label>Repetições<input type="text" id="wkEr" value="${esc(x.reps)}"></label><label>Descanso (s)<input type="number" id="wkEd" min="0" max="600" step="5" value="${x.rest || ""}"></label></div>
+     <label class="wk-fl">Observação<input type="text" id="wkEo" value="${esc(x.note || "")}" placeholder="Ex.: drop set na última"></label><div class="wk-det"><button class="btn" data-act="wkSugL" type="button">Sugestões de troca</button><div id="wkSugBox" class="wk-res"></div></div><details class="wk-det"><summary>Trocar imagem</summary><input type="search" class="wk-q" id="wkQ" placeholder="Buscar em português ou inglês (ex.: supino, squat)" data-in="wkSearch"><div id="wkRes" class="wk-res"></div></details>
      <div class="wk-actions"><button class="btn primary grow" data-act="wkSaveEx">Salvar</button></div></div>`);
     hydrate();
   };
-  ACT.wkSaveEx = () => {
+  ACT.wkSaveEx = async () => {
     const i = U().info;
     if (!i) return;
-    Workout.updateEx(i.dayId, i.exId, { sets: document.getElementById("wkEs").value, reps: document.getElementById("wkEr").value || undefined, rest: document.getElementById("wkEd").value });
+    const x = Workout.dayOf(i.dayId).exercises.find((e) => e.id === i.exId), nm = document.getElementById("wkEn").value.trim(), renamed = nm && norm(nm) !== norm(x.name);
+    Workout.updateEx(i.dayId, i.exId, { name: nm, note: document.getElementById("wkEo").value, sets: document.getElementById("wkEs").value, reps: document.getElementById("wkEr").value || undefined, rest: document.getElementById("wkEd").value });
+    if (renamed) await rematch(i.dayId, i.exId);
     closeModal(); render();
   };
   let qT = null;
@@ -181,6 +183,83 @@ const WU = (() => {
     }, 250);
   };
   ACT.wkPick = (el) => { const i = U().info; Workout.updateEx(i.dayId, i.exId, { exKey: el.dataset.k }); closeModal(); render(); };
+
+
+  /* ----- re-casar imagem quando o nome muda ----- */
+  async function rematch(dayId, exId) {
+    const x = Workout.dayOf(dayId).exercises.find((e) => e.id === exId), index = await Workout.loadIndex(), m = index.length ? Workout.matchOne(index, x.name) : null;
+    Workout.updateEx(dayId, exId, m ? { exKey: m.id } : { exKey: null, noImg: true });
+  }
+  /* ----- sugestões de troca (mesmo músculo, equipamento parecido primeiro) ----- */
+  async function sugHtml(x, ctx, d, e) {
+    const index = await Workout.loadIndex();
+    if (!index.length) return '<div class="sm muted">Sem conexão com o banco de exercícios.</div>';
+    const L = Workout.suggest(index, x);
+    if (!L.length) return '<div class="sm muted">Não achei alternativas para este exercício. Use “Trocar imagem” para escolher um exercício.</div>';
+    return L.map(({ e: ex, pt }) => '<button type="button" class="wk-pick" data-act="wkSugPick" data-ctx="' + ctx + '" data-d="' + d + '" data-e="' + e + '" data-k="' + esc(ex.id) + '" data-n="' + esc(pt || ex.name) + '"><img src="' + Workout.imgUrl(ex, 0) + '" alt="" loading="lazy"><span>' + esc(pt || ex.name) + '</span>' + (pt ? '<small>' + esc(ex.name) + '</small>' : "") + '</button>').join("");
+  }
+  ACT.wkSugL = async () => {
+    const i = U().info, x = Workout.dayOf(i.dayId).exercises.find((q) => q.id === i.exId), box = document.getElementById("wkSugBox");
+    box.innerHTML = '<div class="sm muted">Buscando…</div>';
+    box.innerHTML = await sugHtml(x, "l", 0, 0);
+  };
+  ACT.wkSugPick = (el) => {
+    const k = el.dataset.k, nm = el.dataset.n;
+    if (el.dataset.ctx === "l") { const i = U().info; Workout.updateEx(i.dayId, i.exId, { name: nm, exKey: k }); closeModal(); render(); toast("Exercício trocado: " + nm); return; }
+    const x = draft.days[+el.dataset.d].exercises[+el.dataset.e];
+    x.name = nm; x.exKey = k; delete x.noImg;
+    edPaint();
+  };
+  /* ----- editor do plano inteiro (lápis do cabeçalho) ----- */
+  let draft = null;
+  const DOW = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  const edEx = (x, di, xi) => '<div class="wk-ed-ex"><div class="wk-ed-top"><span class="wk-ed-th">' + thumb(x) + '</span><input type="text" class="wk-ed-n" value="' + esc(x.name) + '" data-ch="wkEName" data-d="' + di + '" data-e="' + xi + '" placeholder="Nome do exercício" aria-label="Nome do exercício">'
+    + '<button type="button" class="icon-btn" data-act="wkEMove" data-d="' + di + '" data-e="' + xi + '" data-n="-1" aria-label="Subir">' + ic("up", 16) + '</button><button type="button" class="icon-btn" data-act="wkEMove" data-d="' + di + '" data-e="' + xi + '" data-n="1" aria-label="Descer">' + ic("down", 16) + '</button><button type="button" class="icon-btn" data-act="wkEDel" data-d="' + di + '" data-e="' + xi + '" aria-label="Remover exercício">' + ic("trash", 16) + '</button></div>'
+    + '<div class="wk-ed-f"><label>Séries<input type="number" min="1" max="20" value="' + x.sets + '" data-in="wkEF" data-f="sets" data-d="' + di + '" data-e="' + xi + '"></label><label>Reps<input type="text" value="' + esc(x.reps) + '" data-in="wkEF" data-f="reps" data-d="' + di + '" data-e="' + xi + '"></label><label>Descanso (s)<input type="number" min="0" max="600" step="5" value="' + (x.rest || "") + '" data-in="wkEF" data-f="rest" data-d="' + di + '" data-e="' + xi + '"></label><label class="wk-ed-note">Observação<input type="text" value="' + esc(x.note || "") + '" data-in="wkEF" data-f="note" data-d="' + di + '" data-e="' + xi + '"></label></div>'
+    + '<div class="wk-ed-s"><button type="button" class="btn sm" data-act="wkSugD" data-d="' + di + '" data-e="' + xi + '">Sugestões de troca</button></div><div class="wk-res" id="wkSug-' + di + '-' + xi + '"></div></div>';
+  const edDay = (d, di) => '<div class="wk-ed-day"><div class="wk-ed-dh"><input type="text" class="wk-ed-dn" value="' + esc(d.name) + '" data-in="wkDName" data-d="' + di + '" aria-label="Nome do dia"><select data-ch="wkDWeek" data-d="' + di + '" aria-label="Dia da semana"><option value="">Qualquer dia</option>' + DOW.map((n, i) => '<option value="' + i + '" ' + (d.weekday === i ? "selected" : "") + '>' + n + '</option>').join("") + '</select>'
+    + '<button type="button" class="icon-btn" data-act="wkDMove" data-d="' + di + '" data-n="-1" aria-label="Subir dia">' + ic("up", 16) + '</button><button type="button" class="icon-btn" data-act="wkDMove" data-d="' + di + '" data-n="1" aria-label="Descer dia">' + ic("down", 16) + '</button><button type="button" class="icon-btn" data-act="wkDDel" data-d="' + di + '" aria-label="Remover dia">' + ic("trash", 16) + '</button></div>'
+    + d.exercises.map((x, xi) => edEx(x, di, xi)).join("") + '<button type="button" class="btn sm" data-act="wkEAdd" data-d="' + di + '">' + ic("plus", 14) + ' Adicionar exercício</button></div>';
+  function edPaint() { const b = document.getElementById("wkEd"); if (b) { b.innerHTML = draft.days.map(edDay).join(""); hydrate(); } }
+  ACT.wkEditPlan = () => {
+    draft = JSON.parse(JSON.stringify(plan()));
+    sheet('<form id="wkEdForm" data-form="wkEdForm" class="wk-sheet wk-editor"><div class="wk-sh"><h2>Editar treino</h2><button type="button" class="icon-btn" data-act="' + closeAct() + '" aria-label="Fechar">' + ic("x") + '</button></div>'
+      + '<div id="wkEd"></div><button type="button" class="btn" data-act="wkDAdd" style="margin-top:8px">' + ic("plus", 14) + ' Adicionar dia</button>'
+      + '<div class="wk-actions"><button type="button" class="btn grow" data-act="' + closeAct() + '">Cancelar</button><button class="btn primary grow">Salvar treino</button></div></form>');
+    const f = document.getElementById("wkEdForm");
+    f.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault(); });
+    edPaint();
+  };
+  const dx = (el) => draft.days[+el.dataset.d], ex = (el) => dx(el).exercises[+el.dataset.e];
+  INP.wkDName = (el) => { dx(el).name = el.value; };
+  INP.wkDWeek = (el) => { dx(el).weekday = el.value === "" ? null : +el.value; };
+  INP.wkEF = (el) => { const x = ex(el), f = el.dataset.f; x[f] = f === "sets" ? parseInt(el.value, 10) || 1 : f === "rest" ? (el.value ? parseInt(el.value, 10) || null : null) : el.value; };
+  INP.wkEName = async (el) => {
+    const x = ex(el); x.name = el.value.trim();
+    const index = await Workout.loadIndex(), m = x.name && index.length ? Workout.matchOne(index, x.name) : null;
+    x.exKey = m ? m.id : null; if (!m) x.noImg = true; else delete x.noImg;
+    edPaint();
+  };
+  const mv = (a, i, n) => { const j = i + n; if (j < 0 || j >= a.length) return; a.splice(j, 0, a.splice(i, 1)[0]); };
+  ACT.wkDAdd = () => { draft.days.push({ id: "d" + uid(), name: "Treino " + String.fromCharCode(65 + draft.days.length), weekday: null, exercises: [{ id: "e" + uid(), name: "", sets: 3, reps: "10", rest: null, note: "", exKey: null }] }); edPaint(); };
+  ACT.wkDDel = (el) => { if (draft.days.length <= 1) { toast("O plano precisa ter ao menos um dia", true); return; } draft.days.splice(+el.dataset.d, 1); edPaint(); };
+  ACT.wkDMove = (el) => { mv(draft.days, +el.dataset.d, +el.dataset.n); edPaint(); };
+  ACT.wkEAdd = (el) => { dx(el).exercises.push({ id: "e" + uid(), name: "", sets: 3, reps: "10", rest: null, note: "", exKey: null }); edPaint(); };
+  ACT.wkEDel = (el) => { dx(el).exercises.splice(+el.dataset.e, 1); edPaint(); };
+  ACT.wkEMove = (el) => { mv(dx(el).exercises, +el.dataset.e, +el.dataset.n); edPaint(); };
+  ACT.wkSugD = async (el) => {
+    const box = document.getElementById("wkSug-" + el.dataset.d + "-" + el.dataset.e);
+    box.innerHTML = '<div class="sm muted">Buscando…</div>';
+    box.innerHTML = await sugHtml(ex(el), "d", el.dataset.d, el.dataset.e);
+  };
+  function edSave() {
+    draft.days.forEach((d) => { d.exercises = d.exercises.filter((x) => String(x.name || "").trim()); });
+    draft.days = draft.days.filter((d) => d.exercises.length);
+    try { Workout.applyPlan(draft); } catch (e) { toast(e.message, true); return; }
+    closeModal(); render(); toast("Treino atualizado");
+  }
+  ACT.wkEdSave = edSave;
+  SUBMIT.wkEdForm = edSave;
 
   return { view, tabs, hydrate, U };
 })();

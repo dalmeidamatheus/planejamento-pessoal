@@ -61,7 +61,7 @@ const Workout = (() => {
   const planOk = (p) => !!(p && Array.isArray(p.days) && p.days.length && p.days.some((d) => d.exercises && d.exercises.length));
   function normPlan(p) {
     const days = (p.days || []).filter((d) => d && (d.exercises || []).length).map((d, i) => ({
-      id: "d" + (i + 1), name: String(d.name || "Treino " + String.fromCharCode(65 + i)).slice(0, 60), weekday: Number.isInteger(d.weekday) && d.weekday >= 0 && d.weekday <= 6 ? d.weekday : null,
+      id: d.id || "d" + (i + 1), name: String(d.name || "Treino " + String.fromCharCode(65 + i)).slice(0, 60), weekday: Number.isInteger(d.weekday) && d.weekday >= 0 && d.weekday <= 6 ? d.weekday : null,
       exercises: d.exercises.map((e) => ({ id: e.id || "e" + uid(), name: String(e.name || "").slice(0, 80), sets: Math.min(20, Math.max(1, parseInt(e.sets, 10) || 3)), reps: String(e.reps || "10").replace(/\s+/g, "").slice(0, 12), rest: e.rest ? Math.min(600, Math.round(+e.rest)) || null : null, note: String(e.note || "").slice(0, 120), exKey: e.exKey || null })).filter((e) => e.name)
     }));
     return { name: String(p.name || "Meu treino").slice(0, 60), days };
@@ -269,11 +269,42 @@ burpee=>burpee`;
     day.exercises.forEach((x) => { const s = Math.min(x.sets, exLog(e, x).sets || 0); total += x.sets; done += s; if (s >= x.sets) exDone++; });
     return { total, done, pct: total ? Math.round((done / total) * 100) : 0, exTotal: day.exercises.length, exDone, exLeft: day.exercises.length - exDone, setsLeft: total - done };
   }
+  /* Hábito "Academia": ao completar/finalizar o treino marca o hábito do dia (cria se não existir); ao desfazer, remove só o que o treino marcou. */
+  const HABIT_WORDS = ["academia", "treino", "musculacao", "gym"];
+  function gymHabit(create) {
+    let h = S.habits.find((x) => HABIT_WORDS.some((w) => norm(x.name).includes(w)));
+    if (!h && create) { h = { id: uid(), name: "Academia", color: "#16a34a", log: {} }; S.habits.push(h); }
+    return h || null;
+  }
+  function markHabit(e) {
+    if (!e || e.habitMarked) return false;
+    const h = gymHabit(true);
+    h.log = h.log || {};
+    if (h.log[e.date]) return false; // já estava marcado por outro lado: não é do treino, então não desfazemos depois
+    h.log[e.date] = true;
+    e.habitMarked = true;
+    if (typeof toast === "function") toast("Hábito " + h.name + " marcado");
+    return true;
+  }
+  function unmarkHabit(e) {
+    if (!e || !e.habitMarked) return false;
+    const h = gymHabit(false);
+    if (h && h.log) delete h.log[e.date];
+    e.habitMarked = false;
+    return true;
+  }
+  function syncHabit(e) {
+    const d = e && dayOf(e.dayId);
+    if (!d) return;
+    if (progress(d, e).pct >= 100) markHabit(e); else if (e.habitMarked) unmarkHabit(e);
+  }
   function setSets(date, dayId, ex, n) {
     const e = entry(date, dayId, true), l = (e.ex[ex.id] = e.ex[ex.id] || { sets: 0, load: "", done: false });
     l.sets = Math.max(0, Math.min(ex.sets, n));
     l.done = l.sets >= ex.sets;
-    e.finished = false; e.ts = Date.now(); save();
+    e.finished = false; e.ts = Date.now();
+    syncHabit(e);
+    save();
     return l;
   }
   /** Toque na série i (0-based): marca até ela; tocar na última marcada desmarca. */
@@ -282,10 +313,10 @@ burpee=>burpee`;
   function completeAll(date, dayId) {
     const d = dayOf(dayId), e = entry(date, dayId, true);
     d.exercises.forEach((x) => { const l = (e.ex[x.id] = e.ex[x.id] || { sets: 0, load: "", done: false }); l.sets = x.sets; l.done = true; });
-    e.ts = Date.now(); save();
+    e.ts = Date.now(); markHabit(e); save();
   }
-  function finish(date, dayId) { const e = entry(date, dayId, true); e.finished = true; e.ts = Date.now(); save(); }
-  function reopen(date, dayId) { const e = entry(date, dayId); if (e) { e.finished = false; save(); } }
+  function finish(date, dayId) { const e = entry(date, dayId, true); e.finished = true; e.ts = Date.now(); markHabit(e); save(); }
+  function reopen(date, dayId) { const e = entry(date, dayId); if (e) { e.finished = false; unmarkHabit(e); save(); } }
   function setLoad(date, dayId, ex, v) { const e = entry(date, dayId, true), l = (e.ex[ex.id] = e.ex[ex.id] || { sets: 0, load: "", done: false }); l.load = String(v).slice(0, 12); save(); }
   /** Última carga registrada (antes deste treino) para o exercício. */
   function lastLoad(ex, date, dayId) {
@@ -294,7 +325,7 @@ burpee=>burpee`;
     return L ? { load: L[1].ex[ex.id].load, date: L[1].date } : null;
   }
   function history(n = 12) {
-    return Object.entries(W().log).map(([k, l]) => { const d = dayOf(l.dayId); if (!d) return null; const p = progress(d, l); return { k, date: l.date, dayId: l.dayId, dayName: d.name, pct: p.pct, done: p.done, total: p.total, finished: !!l.finished, mins: l.finished && l.t0 ? Math.max(1, Math.round((l.ts - l.t0) / 60000)) : null }; })
+    return Object.entries(W().log).map(([k, l]) => { const d = dayOf(l.dayId) || (W().oldDays || {})[l.dayId]; if (!d) return null; const p = progress(d, l); return { k, date: l.date, dayId: l.dayId, dayName: d.name, pct: p.pct, done: p.done, total: p.total, finished: !!l.finished, mins: l.finished && l.t0 ? Math.max(1, Math.round((l.ts - l.t0) / 60000)) : null }; })
       .filter((x) => x && x.done > 0).sort((a, b) => (a.date === b.date ? b.k.localeCompare(a.k) : a.date < b.date ? 1 : -1)).slice(0, n);
   }
   function updateEx(dayId, exId, patch) {
@@ -303,8 +334,51 @@ burpee=>burpee`;
     if (patch.sets) x.sets = Math.min(20, Math.max(1, parseInt(patch.sets, 10) || x.sets));
     if (patch.reps) x.reps = String(patch.reps).replace(/\s+/g, "").slice(0, 12);
     if ("rest" in patch) x.rest = patch.rest ? Math.min(600, parseInt(patch.rest, 10) || 0) || null : null;
+    if (patch.name) x.name = String(patch.name).trim().slice(0, 80) || x.name;
+    if ("note" in patch) x.note = String(patch.note || "").slice(0, 120);
     if (patch.exKey !== undefined) { x.exKey = patch.exKey; delete x.noImg; }
+    if (patch.noImg) x.noImg = true;
     save();
   }
-  return { W, parseLocal, importText, setPlan, loadIndex, byKey, imgUrl, matchOne, search, autoMatch, queryFor, MUSCLE_PT, defaultDay, entry, exLog, progress, tapSet, addSet, completeAll, finish, reopen, setLoad, lastLoad, history, dayOf, updateEx, planOk, key };
+  /* ----- editar o plano inteiro (dias e exercícios) ----- */
+  /** Aplica o rascunho do editor. Mantém marcações do treino em andamento dos exercícios que não mudaram de id, descarta as dos removidos e preserva o histórico (dias removidos viram "fantasmas" só para o histórico). */
+  function applyPlan(draft) {
+    const old = W().plan, plan = normPlan(draft);
+    if (!plan.days.length) throw new Error("O plano precisa ter ao menos um dia com exercícios");
+    const exOf = new Map(plan.days.flatMap((d) => d.exercises.map((x) => [x.id, x]))), keepDay = new Set(plan.days.map((d) => d.id));
+    W().oldDays = W().oldDays || {};
+    (old ? old.days : []).forEach((d) => { if (!keepDay.has(d.id)) W().oldDays[d.id] = d; });
+    Object.values(W().log).forEach((l) => {
+      if (l.finished) return;
+      Object.keys(l.ex).forEach((id) => {
+        const x = exOf.get(id);
+        if (!x) { delete l.ex[id]; return; }
+        l.ex[id].sets = Math.min(l.ex[id].sets || 0, x.sets);
+        l.ex[id].done = l.ex[id].sets >= x.sets;
+      });
+    });
+    W().plan = { ...plan, created: old ? old.created : Date.now() };
+    Object.values(W().log).forEach((l) => { if (!l.finished) syncHabit(l); });
+    save();
+    return W().plan;
+  }
+  const PRETTY = { elevacao: "elevação", pelvica: "pélvica", extensao: "extensão", flexao: "flexão", triceps: "tríceps", biceps: "bíceps", gluteo: "glúteo", bulgaro: "búlgaro", avanco: "avanço", hiperextensao: "hiperextensão", maquina: "máquina", frances: "francês", braco: "braço", pe: "pé", anotacao: "anotação", "lombar": "lombar", cruzamento: "cruzamento", abdutora: "abdutora", cadeira: "cadeira", desenvolvimento: "desenvolvimento", agachamento: "agachamento", polia: "polia" };
+  const prettyPt = (s) => { const t = s.split(" ").map((w) => PRETTY[w] || w).join(" "); return t[0].toUpperCase() + t.slice(1); };
+  let ptMap = null;
+  /** Nome em português (do dicionário) para um exercício do banco, ou null. */
+  function ptName(index, ex) {
+    if (!ptMap) { ptMap = {}; dict.forEach((d) => { const m = matchOne(index, d.pt[0]); if (m && !ptMap[m.id]) ptMap[m.id] = prettyPt(d.pt[0]); }); }
+    return ptMap[ex.id] || null;
+  }
+  /** ~6 alternativas do mesmo músculo principal (equipamento parecido primeiro; nomes em português conhecidos ganham prioridade). */
+  function suggest(index, x, n = 6) {
+    const base = (x.exKey && index.find((e) => e.id === x.exKey)) || matchOne(index, x.name);
+    if (!base) return [];
+    ptName(index, base);
+    const muscle = base.primaryMuscles[0], bw = new Set(wordsOf(base.name));
+    return index.filter((e) => e.id !== base.id && e.primaryMuscles[0] === muscle && e.images.length > 1)
+      .map((e) => { const shared = wordsOf(e.name).filter((w) => bw.has(w)).length; return { e, s: (e.equipment === base.equipment ? 3 : 0) + (ptMap[e.id] ? 4 : 0) + (e.category === base.category ? 1 : 0) - (shared >= 3 ? 3 : 0) }; })
+      .sort((a, b) => b.s - a.s).slice(0, n).map(({ e }) => ({ e, pt: ptMap[e.id] || null }));
+  }
+  return { applyPlan, suggest, ptName, gymHabit, markHabit, unmarkHabit, W, parseLocal, importText, setPlan, loadIndex, byKey, imgUrl, matchOne, search, autoMatch, queryFor, MUSCLE_PT, defaultDay, entry, exLog, progress, tapSet, addSet, completeAll, finish, reopen, setLoad, lastLoad, history, dayOf, updateEx, planOk, key };
 })();

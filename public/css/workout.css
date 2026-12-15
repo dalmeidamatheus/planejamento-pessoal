@@ -50,3 +50,18 @@
  .wk-h{min-height:48px}.wk-actions .btn{min-height:44px}
 }
 .mshell .wk-card,.mshell .wk-ex{border-radius:14px}
+/* editar treino / sugestões */
+.wk-pen{margin-left:auto;opacity:.55}.wk-ex:hover .wk-pen,.wk-pen:focus-visible{opacity:1}
+@media(hover:none){.wk-pen{opacity:1}}
+.wk-fl{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink3);margin:10px 0 0}.wk-fl input{height:38px;font-size:14px}
+.wk-editor{max-height:78vh;overflow:auto}
+.wk-ed-day{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+.wk-ed-dh{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.wk-ed-dn{flex:1 1 150px;font-weight:600;height:38px}.wk-ed-dh select{height:38px}
+.wk-ed-ex{border-top:1px solid var(--line2);padding:8px 0}
+.wk-ed-top{display:flex;gap:6px;align-items:center}.wk-ed-n{flex:1;min-width:0;height:38px}
+.wk-ed-th{flex:none;width:44px;height:44px;border-radius:8px;overflow:hidden;background:#f4f6f9;display:inline-flex;align-items:center;justify-content:center;color:var(--ink3)}
+.wk-ed-th .wk-img{width:100%;height:100%;object-fit:cover}
+.wk-ed-f{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}.wk-ed-f label{display:flex;flex-direction:column;gap:2px;font-size:11.5px;color:var(--ink3)}.wk-ed-f input{height:36px;width:100%;box-sizing:border-box}.wk-ed-note{grid-column:1/-1}
+.wk-ed-s{margin-bottom:4px}
+.wk-pick small{color:var(--ink3);font-size:10.5px}
+@media(max-width:700px),(hover:none){.wk-ed-dh .icon-btn,.wk-ed-top .icon-btn{width:44px;height:44px}.wk-ed-n,.wk-ed-dn,.wk-ed-dh select{height:44px}}

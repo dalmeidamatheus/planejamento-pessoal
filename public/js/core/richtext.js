@@ -465,6 +465,7 @@ const RT = (() => {
       }
       changed();
     });
+    el.addEventListener("dblclick", (e) => { const im = e.target.closest && e.target.closest("img[data-fid],video[data-fid]"); if (im) { e.preventDefault(); Files.open(im.dataset.fid, im.alt || "imagem"); } });
     el.addEventListener("click", (e) => {
       const li = e.target.closest && e.target.closest("li.todo");
       if (li && el.contains(li) && e.offsetX < 28 && e.target === li) { li.dataset.done = li.dataset.done === "1" ? "0" : "1"; changed(); return; }

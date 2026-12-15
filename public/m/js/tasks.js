@@ -214,7 +214,7 @@ document.addEventListener("paste", async (e) => {
   toast("Imagem anexada à tarefa");
 });
 ACT.tkFileDel = (el) => { dTk.files = dTk.files.filter((f) => f.id !== el.dataset.fid); $("#tk-files").innerHTML = tkFilesHtml(); };
-ACT.fileOpen = (el, e) => { e.preventDefault(); Files.open(el.dataset.fid, el.dataset.name); };
+ACT.fileOpen = (el, e) => { e.preventDefault(); const g = [...(el.closest("#tfiles,#tk-files,.kcard,.rt-body,#tsubs,#tsubsDone,form") || document).querySelectorAll("[data-act=fileOpen][data-fid]")].map((x) => ({ id: x.dataset.fid, name: x.dataset.name || "" })); Files.open(el.dataset.fid, el.dataset.name, g); };
 SUBMIT.mTask = (f, fd) => {
   const rep = fd.get("rep"), old = dTk.id && tkFind(dTk.id);
   const rec = rep === "keep" && old ? old.rec : rep === "none" || rep === "keep" ? { freq: "none" } : { freq: rep, interval: 1, days: [], until: "" };

@@ -429,7 +429,7 @@ function renderTFiles() {
   b.innerHTML = dTaskFiles.map((f, i) => `<div class="frow">${f.type.startsWith("image/") ? `<img class="fthumb" data-fid="${f.id}" alt="">` : `<span class="ficon">${Files.icon(f.type)}</span>`}<a href="#" class="grow" data-act="fileOpen" data-fid="${f.id}" data-name="${esc(f.name)}">${esc(f.name)} <small class="muted">${Files.size(f.size)}</small></a><button type="button" class="icon-btn" data-act="tfileDel" data-i="${i}" title="Remover anexo">${ic("x", 13)}</button></div>`).join("");
   Files.resolve(b);
 }
-ACT.fileOpen = (el, e) => { e.preventDefault(); e.stopPropagation(); Files.open(el.dataset.fid, el.dataset.name); };
+ACT.fileOpen = (el, e) => { e.preventDefault(); e.stopPropagation(); const g = [...(el.closest("#tfiles,#tk-files,.kcard,.rt-body,#tsubs,#tsubsDone,form") || document).querySelectorAll("[data-act=fileOpen][data-fid]")].map((x) => ({ id: x.dataset.fid, name: x.dataset.name || "" })); Files.open(el.dataset.fid, el.dataset.name, g); };
 ACT.tfileDel = (el) => { dTaskFiles.splice(+el.dataset.i, 1); renderTFiles(); };
 INP.tfileAdd = async (el) => {
   const L = [...el.files];
