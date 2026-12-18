@@ -154,6 +154,14 @@ Não há framework nem etapa de build de front-end: são arquivos estáticos org
 - **Treino do dia:** escolhe sozinho o dia (pelo dia da semana ou na rotação A/B/C), com **porcentagem feita**, quantos exercícios e séries faltam, **contador de séries** (toque em cada círculo ou em “Série concluída”), descanso em contagem regressiva, carga em kg (mostra a “última vez”), **Completar treino inteiro** e **Finalizar treino**.
 - **Histórico:** cada treino fica gravado por data, com % feito, e pode ser reaberto.
 
+### Estudos (dentro de Rotina)
+
+- **Projetos:** uma rotina do tipo *Estudos* guarda vários projetos (concurso, prova, curso…), cada um com data da prova (contagem regressiva), progresso do conteúdo e observações.
+- **Edital / ementa:** cole o texto ou envie PDF, texto ou foto. O sistema separa **matérias e tópicos** (com IA, se houver; sem IA, por títulos em maiúsculas, numeração, listas e `;`), mostra uma pré-visualização e você marca o que já estudou, com % por matéria e no total. Dá para editar, reordenar, anotar e buscar.
+- **Cronograma:** grade semanal de blocos (dia, horário, duração, matéria) e **cronograma sugerido**: escolha os dias, o horário e as horas por dia, e as matérias entram em rodízio, com mais tempo para as que têm mais tópicos pendentes.
+- **Hoje e registro:** marque os blocos do dia, some minutos (+15/+30/+60) ou use o cronômetro. Estudar no dia marca a rotina como cumprida e alimenta a sequência.
+- **Arquivos:** anexe editais, ementas e apostilas; abrem no visualizador interno e podem ser lidos como edital com um toque.
+
 ### Lista de desejos
 
 - Um **bloco por item** com link, preço, prioridade, foto (quando o link a fornece) e etiquetas.

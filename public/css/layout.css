@@ -43,3 +43,4 @@ table.tb{width:100%;border-collapse:collapse}
 .search-row{display:flex;gap:6px}.search-row .search-btn{flex:1;min-width:0}
 .mic-btn{flex:none;width:36px;height:36px;border:1px solid var(--line);background:#f5f7fb;border-radius:10px;color:var(--ink2);display:grid;place-items:center;cursor:pointer}
 .mic-btn:hover{border-color:#cbd5e1;color:var(--ink)}
+.search-btn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.search-btn kbd{flex:none}

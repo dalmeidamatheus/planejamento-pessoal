@@ -1,5 +1,5 @@
 "use strict";
-const NAV = [["home", "Início", "home"], ["calendar", "Calendário", "calendar"], ["tasks", "Tarefas", "tasks"], ["finance", "Finanças", "wallet"], ["habits", "Hábitos", "habits"], ["diet", "Dieta", "diet"], ["notes", "Notas", "notes"], ["wishlist", "Desejos", "gift"], ["trips", "Viagens", "plane"]];
+const NAV = [["home", "Início", "home"], ["calendar", "Calendário", "calendar"], ["tasks", "Tarefas", "tasks"], ["finance", "Finanças", "wallet"], ["habits", "Rotina", "habits"], ["diet", "Dieta", "diet"], ["notes", "Notas", "notes"], ["wishlist", "Desejos", "gift"], ["trips", "Viagens", "plane"]];
 function shell() {
   $("#app").innerHTML = `<div class="shell"><aside class="side">
    <div class="brand"><span class="logo"></span><span>Norte</span></div>

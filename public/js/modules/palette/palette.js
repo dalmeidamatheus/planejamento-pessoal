@@ -42,7 +42,7 @@ function palCommands() {
       go("tasks");
       setTimeout(() => openTask(null), 30);
     } },
-    { g: "Ações", label: "Novo hábito", ic: "habits", run: () => {
+    { g: "Ações", label: "Nova rotina", ic: "habits", run: () => {
       go("habits");
       setTimeout(() => openHabit(), 30);
     } },
@@ -114,7 +114,7 @@ function palUpdate() {
       ui.notes.sel = t.id;
       go("notes");
     } }));
-    S.habits.filter((t) => has(t.name)).slice(0, 3).forEach((t) => res.push({ g: "Hábitos", label: t.name, sub: streak(t) + " dias seguidos", ic: "habits", run: () => go("habits") }));
+    S.habits.filter((t) => has(t.name)).slice(0, 3).forEach((t) => res.push({ g: "Rotinas", label: t.name, sub: streak(t) + " dias seguidos", ic: "habits", run: () => go("habits") }));
     S.wishlist.filter((t) => has(t.name, t.notes)).slice(0, 4).forEach((t) => res.push({ g: "Desejos", label: t.name, sub: brl(curPrice(t)), ic: "gift", run: () => {
       go("wishlist");
       setTimeout(() => openWish(t.id), 40);

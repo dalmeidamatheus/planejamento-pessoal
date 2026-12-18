@@ -1,8 +1,8 @@
 "use strict";
-/* Tela do Treino, compartilhada por desktop (aba dentro de Hábitos) e celular. As ações (ACT.wk*) são as mesmas nos dois;
+/* Tela do Treino (tipo de rotina "workout" do hub Rotina), compartilhada por desktop e celular. As ações (ACT.wk*) são as mesmas nos dois;
    só a forma de abrir janelas muda (modal no desktop, sheet no celular). */
 const WU = (() => {
-  ui.workout = Object.assign({ tab: "habits", date: null, dayId: null, rest: null, info: null }, ui.workout);
+  ui.workout = Object.assign({ date: null, dayId: null, rest: null, info: null }, ui.workout);
   const U = () => ui.workout, isM = () => typeof MV !== "undefined";
   const sheet = (html) => (isM() ? openLayer(html, { tall: true }) : modal(html, { wide: true }));
   const closeAct = () => (isM() ? "layerClose" : "close");
@@ -64,34 +64,57 @@ const WU = (() => {
   const restHtml = () => `<div id="wkRest" class="wk-rest ${U().rest ? "" : "hidden"}"><span class="wk-rt"></span><span class="wk-rl grow"></span><button class="btn sm" data-act="wkRestStop">Pular</button></div>`;
 
   /* ----- telas ----- */
-  const tabs = () => `<div class="seg wk-tabs"><button class="${U().tab === "habits" ? "on" : ""}" data-act="wkTab" data-t="habits">Hábitos</button><button class="${U().tab === "train" ? "on" : ""}" data-act="wkTab" data-t="train">Treino</button></div>`;
-  const importCard = () => `<div class="wk-card wk-import"><h2>Importar cronograma de treino</h2>
+  const ring = (pct) => { const r = 34, c = 2 * Math.PI * r; return `<svg class="wk-ring" viewBox="0 0 80 80" role="img" aria-label="${pct}% feito"><circle cx="40" cy="40" r="${r}" class="bg"/><circle cx="40" cy="40" r="${r}" class="fg" stroke-dasharray="${(c * pct / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 40 40)"/><text x="40" y="46" text-anchor="middle" class="t">${pct}%</text></svg>`; };
+  const importCard = () => `<div class="wk-card wk-import"><h2>Importar ficha de treino</h2>
    <p class="muted">Cole o treino da academia ou envie um PDF, texto ou foto da ficha. Eu separo os dias, os exercícios, as séries e o descanso, e busco uma imagem animada de cada exercício.</p>
    <textarea id="wkText" rows="10" placeholder="Ex.:&#10;Treino A - Peito e tríceps&#10;Supino reto 4x10&#10;Tríceps pulley 3x12 descanso 60s"></textarea>
    <div class="wk-actions"><label class="btn fpick">${ic("clip", 14)} Enviar PDF, texto ou foto<input type="file" accept=".txt,.md,.csv,.tsv,.pdf,image/*" hidden data-ch="wkFile"></label><span id="wkMsg" class="muted sm grow"></span><button class="btn primary" data-act="wkAnalyze">Analisar treino</button></div></div>`;
-  function exHtml(x, d, e, dt) {
-    const l = Workout.exLog(e, x), n = Math.min(l.sets || 0, x.sets), done = n >= x.sets, last = Workout.lastLoad(x, dt, d.id);
-    const meta = [x.sets + " × " + x.reps, x.rest ? "descanso " + fmtRest(x.rest) : "", last ? "última vez: " + esc(last.load) + " kg" : ""].filter(Boolean).join(" · ");
-    return `<div class="wk-ex ${done ? "done" : ""}"><button class="wk-thumb" data-act="wkInfo" data-id="${x.id}" aria-label="Ver como fazer ${esc(x.name)}">${thumb(x)}</button>
-     <div class="wk-main"><div class="wk-t"><b>${esc(x.name)}</b>${done ? `<span class="wk-ok">${ic("check", 14)}</span>` : ""}<button class="icon-btn wk-pen" data-act="wkInfo" data-id="${x.id}" aria-label="Editar exercício" title="Editar exercício">${ic("edit", 14)}</button></div>
+  function exHtml(x, d, e, dt, next) {
+    const l = Workout.exLog(e, x), n = Math.min(l.sets || 0, x.sets), done = n >= x.sets, isNext = !done && next && next.id === x.id, last = Workout.lastLoad(x, dt, d.id);
+    const meta = [x.sets + " × " + x.reps, x.rest ? "descanso " + fmtRest(x.rest) : "", last ? "última vez " + esc(last.load) + " kg" : ""].filter(Boolean).join(" · ");
+    const load = `<label class="wk-load"><input type="number" inputmode="decimal" step="0.5" min="0" placeholder="0" value="${esc(l.load || "")}" data-in="wkLoad" data-id="${x.id}" aria-label="Carga em kg"> kg</label>`;
+    const circles = Array.from({ length: x.sets }, (_, i) => `<button class="wk-set ${i < n ? "on" : ""}" data-act="wkSet" data-id="${x.id}" data-i="${i}" aria-label="Série ${i + 1}">${i < n ? ic("check", isNext ? 20 : 15) : i + 1}</button>`).join("");
+    const nextBtn = isNext ? `<button class="btn primary wk-next" data-act="wkNext" data-id="${x.id}">${n ? "Série " + (n + 1) + " concluída" : "Série concluída"}</button>` : "";
+    return `<div class="wk-ex ${done ? "done" : ""} ${isNext ? "next" : ""}" id="wkx-${x.id}"><button class="wk-thumb" data-act="wkInfo" data-id="${x.id}" aria-label="Ver como fazer ${esc(x.name)}">${thumb(x)}</button>
+     <div class="wk-main"><div class="wk-t">${isNext ? '<span class="wk-tag">Agora</span>' : ""}<b>${esc(x.name)}</b>${done ? `<span class="wk-ok">${ic("check", 13)}</span>` : ""}<button class="icon-btn wk-pen" data-act="wkInfo" data-id="${x.id}" aria-label="Editar exercício" title="Editar exercício">${ic("edit", 14)}</button></div>
       <div class="wk-s">${meta}${x.note ? ` · <i>${esc(x.note)}</i>` : ""}</div>
-      <div class="wk-sets">${Array.from({ length: x.sets }, (_, i) => `<button class="wk-set ${i < n ? "on" : ""}" data-act="wkSet" data-id="${x.id}" data-i="${i}" aria-label="Série ${i + 1}">${i < n ? ic("check", 16) : i + 1}</button>`).join("")}</div>
-      <div class="wk-row"><button class="btn ${done ? "" : "primary"} wk-next" data-act="wkNext" data-id="${x.id}" ${done ? "disabled" : ""}>${done ? "Concluído" : n ? "Série " + (n + 1) + " concluída" : "Série concluída"}</button><label class="wk-load"><input type="number" inputmode="decimal" step="0.5" min="0" placeholder="0" value="${esc(l.load || "")}" data-in="wkLoad" data-id="${x.id}" aria-label="Carga em kg"> kg</label></div></div></div>`;
+      <div class="wk-sets">${circles}</div>
+      <div class="wk-row">${nextBtn}${load}</div></div></div>`;
   }
+  const shortName = (n) => String(n).split(" — ")[0];
   function view() {
     const p = plan();
     if (!p) return importCard();
-    const dt = date(), d = curDay(), e = Workout.entry(dt, d.id), pr = Workout.progress(d, e), hist = Workout.history(8), isToday = dt === todayStr();
+    const dt = date(), d = curDay(), e = Workout.entry(dt, d.id), pr = Workout.progress(d, e), hist = Workout.history(10), isToday = dt === todayStr();
+    const started = Workout.isStarted(e), fin = !!(e && e.finished), next = d.exercises.find((x) => (Workout.exLog(e, x).sets || 0) < x.sets) || null;
+    const mins = fin && e.t0 && e.ts > e.t0 ? " · " + Math.max(1, Math.round((e.ts - e.t0) / 60000)) + " min" : "";
+    const cta = fin ? `<div class="wk-fin">${ic("check", 18)} <span class="grow">Treino finalizado${mins}</span><button class="btn sm ghost" data-act="wkReopen">Reabrir</button></div>`
+      : !started ? `<button class="btn primary wk-cta" data-act="wkStart">Começar treino</button>`
+      : pr.setsLeft ? `<button class="btn primary wk-cta" data-act="wkContinue">Continuar${next ? " · " + esc(next.name) : ""}</button>`
+      : `<button class="btn primary wk-cta" data-act="wkFinish">Finalizar treino</button>`;
+    const histRows = hist.map((h) => `<button class="wk-h" data-act="wkOpen" data-k="${esc(h.k)}"><span class="wk-hd">${fmtDay(h.date)}</span><span class="grow ell">${esc(h.dayName)}</span><span class="muted sm">${h.finished ? (h.mins ? h.mins + " min · " : "") + "finalizado" : "incompleto"}</span><b>${h.pct}%</b></button>`).join("");
     return `<div class="wk">
-    <div class="wk-bar2"><div class="row" style="gap:6px"><button class="icon-btn" data-act="wkShift" data-n="-1" aria-label="Dia anterior">${ic("left")}</button><b class="wk-date">${isToday ? "Hoje" : esc(fmtDayL(dt))} <span class="muted sm">${fmtDay(dt)}</span></b><button class="icon-btn" data-act="wkShift" data-n="1" aria-label="Próximo dia">${ic("right")}</button>${isToday ? "" : `<button class="btn sm" data-act="wkToday">Hoje</button>`}</div>
-     <select class="grow" data-ch="wkDay" aria-label="Treino do dia">${p.days.map((x) => `<option value="${x.id}" ${x.id === d.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select><button class="icon-btn" data-act="wkEditPlan" aria-label="Editar treino" title="Editar treino">${ic("edit", 16)}</button><button class="btn sm ghost" data-act="wkReplace">Trocar plano</button></div>
-    <div class="wk-card wk-prog"><div class="wk-pct"><b>${pr.pct}%</b><span>${e && e.finished ? "treino finalizado" : "concluído"}</span></div><div class="grow"><div class="wk-bar"><i style="width:${pr.pct}%"></i></div>
-      <div class="wk-sub">${pr.done} de ${pr.total} séries · ${pr.exLeft ? "faltam " + pr.exLeft + " exercício" + (pr.exLeft > 1 ? "s" : "") : "todos os exercícios feitos"}${pr.setsLeft ? " (" + pr.setsLeft + " série" + (pr.setsLeft > 1 ? "s" : "") + ")" : ""}</div>
-      <div class="wk-actions">${pr.setsLeft ? `<button class="btn" data-act="wkAll">${ic("check", 15)} Completar treino inteiro</button>` : ""}${e && e.finished ? `<button class="btn" data-act="wkReopen">Reabrir treino</button>` : `<button class="btn primary" data-act="wkFinish" ${pr.done ? "" : "disabled"}>Finalizar treino</button>`}</div></div></div>
+    <div class="wk-head"><div class="wk-hl"><div class="wk-eyebrow">${isToday ? "Hoje" : esc(fmtDayL(dt))} · ${fmtDay(dt)}</div><h2 class="wk-day">${esc(d.name)}</h2>
+      <div class="wk-sub">${pr.exDone} de ${pr.exTotal} exercícios${pr.setsLeft ? " · " + pr.setsLeft + " série" + (pr.setsLeft > 1 ? "s" : "") + " restante" + (pr.setsLeft > 1 ? "s" : "") : ""}</div></div>
+      ${ring(pr.pct)}
+      <details class="wk-menu"><summary class="icon-btn" aria-label="Mais opções" title="Mais opções">${ic("more", 18)}</summary><div class="wk-mpop">
+        <div class="wk-mrow"><button class="icon-btn" data-act="wkShift" data-n="-1" aria-label="Dia anterior">${ic("left", 16)}</button><span class="grow">${isToday ? "Hoje" : fmtDay(dt)}</span>${isToday ? "" : `<button class="btn sm" data-act="wkToday">Hoje</button>`}<button class="icon-btn" data-act="wkShift" data-n="1" aria-label="Próximo dia">${ic("right", 16)}</button></div>
+        <label class="wk-mrow">Treino<select class="grow" data-ch="wkDay" aria-label="Treino do dia">${p.days.map((x) => `<option value="${x.id}" ${x.id === d.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+        <button class="wk-mi" data-act="wkEditPlan">${ic("edit", 16)} Editar treino</button>
+        ${pr.setsLeft ? `<button class="wk-mi" data-act="wkAll">${ic("check", 16)} Completar treino inteiro</button>` : ""}
+        <button class="wk-mi" data-act="wkHist">${ic("clock", 16)} Histórico</button>
+        <button class="wk-mi" data-act="wkReplace">${ic("repeat", 16)} Trocar plano</button></div></details></div>
+    <div class="wk-bar"><i style="width:${pr.pct}%"></i></div>
+    <div class="wk-ctabox">${cta}</div>
+    <div class="wk-list">${d.exercises.map((x) => exHtml(x, d, e, dt, next)).join("")}</div>
     ${restHtml()}
-    <div class="wk-list">${d.exercises.map((x) => exHtml(x, d, e, dt)).join("")}</div>
-    ${hist.length ? `<h3 class="wk-h3">Histórico</h3><div class="wk-hist">${hist.map((h) => `<button class="wk-h" data-act="wkOpen" data-k="${esc(h.k)}"><span class="wk-hd">${fmtDay(h.date)}</span><span class="grow ell">${esc(h.dayName)}</span><span class="muted sm">${h.finished ? (h.mins ? h.mins + " min · " : "") + "finalizado" : "incompleto"}</span><b>${h.pct}%</b></button>`).join("")}</div>` : ""}</div>`;
+    <details class="wk-histbox" id="wkHist"><summary>Histórico <small>${hist.length}</small></summary>${hist.length ? `<div class="wk-hist">${histRows}</div>` : '<div class="sm muted" style="padding:8px 0">Nenhum treino registrado ainda.</div>'}</details></div>`;
   }
+  document.addEventListener("click", (ev) => { document.querySelectorAll("details.wk-menu[open]").forEach((m) => { if (!m.contains(ev.target)) m.removeAttribute("open"); }); });
+  const toNext = () => setTimeout(() => { const n = document.querySelector(".wk-ex.next") || document.querySelector(".wk-ex"); n && n.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60);
+  ACT.wkStart = () => { Workout.start(date(), curDay().id); render(); toNext(); };
+  ACT.wkContinue = () => toNext();
+  ACT.wkHist = () => { const h = document.getElementById("wkHist"); if (!h) return; document.querySelectorAll("details.wk-menu").forEach((m) => m.removeAttribute("open")); h.open = true; h.scrollIntoView({ behavior: "smooth", block: "start" }); };
 
   /* ----- ações ----- */
   let pending = null;
@@ -105,7 +128,6 @@ const WU = (() => {
       msg.textContent = t.trim() ? "Texto lido. Confira e toque em Analisar treino." : "Não encontrei texto no arquivo.";
     } catch (x) { msg.textContent = ""; toast(x.message || "Não consegui ler o arquivo", true); }
   };
-  ACT.wkTab = (el) => { U().tab = el.dataset.t; render(); };
   ACT.wkAnalyze = async () => {
     const text = (document.getElementById("wkText") || {}).value || "", btn = document.querySelector('[data-act="wkAnalyze"]');
     if (text.trim().length < 15) { toast("Cole o treino ou envie um arquivo", true); return; }
@@ -261,5 +283,34 @@ const WU = (() => {
   ACT.wkEdSave = edSave;
   SUBMIT.wkEdForm = edSave;
 
-  return { view, tabs, hydrate, U };
+  /* ----- tipo de rotina "workout" no hub Rotina ----- */
+  ACT.wkOpenFromHub = (el) => {
+    const id = el && el.dataset && el.dataset.id;
+    if (typeof ACT.rtOpen === "function") return ACT.rtOpen({ dataset: { id } });
+    if (typeof Routine !== "undefined" && typeof Routine.open === "function") return Routine.open(id);
+    toast("Abra o Treino pela aba Rotina");
+  };
+  if (typeof Routine !== "undefined") {
+    Routine.register("workout", {
+      label: "Treino", icon: "dumbbell", desc: "Ficha de academia com imagens, séries e histórico",
+      defaults() { return {}; },
+      summary() {
+        const p = Workout.W().plan;
+        if (!p) return { line: "Importe sua ficha", sub: "Treino de academia", pct: 0 };
+        const t = todayStr(), d = Workout.dayOf(Workout.defaultDay(t)), pr = Workout.progress(d, Workout.entry(t, d.id));
+        return { line: Workout.finishedOn(t) ? "Treino finalizado hoje" : shortName(d.name) + " hoje", sub: pr.pct + "% feito", pct: pr.pct };
+      },
+      today(h, dt) {
+        const p = Workout.W().plan;
+        if (!p) return [{ key: "wk", label: "Importar ficha de treino", done: false, act: "wkOpenFromHub", data: { id: h.id } }];
+        const d = Workout.dayOf(Workout.defaultDay(dt)), pr = Workout.progress(d, Workout.entry(dt, d.id)), fin = Workout.finishedOn(dt);
+        return [{ key: "wk", label: shortName(d.name), sub: fin ? "finalizado" : pr.exLeft ? "faltam " + pr.exLeft + " exercício" + (pr.exLeft > 1 ? "s" : "") : "pronto para finalizar", done: fin, act: "wkOpenFromHub", data: { id: h.id } }];
+      },
+      isDone(h, dt) { return Workout.finishedOn(dt); },
+      page(h) { if (h && h.id) Workout.W().habitId = h.id; return view(); },
+      hydrate() { return hydrate(); }
+    });
+  }
+
+  return { view, hydrate, U };
 })();

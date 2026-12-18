@@ -16,7 +16,7 @@ for (const f of [...walk(pub), ...walk(path.join(root, "api")), ...walk(path.joi
   }
 }
 /* BARREIRA DE FINANÇAS: arquivos que conversam com IA não podem tocar em dados financeiros (veja lib/guard.js). */
-const AI_FILES = ["lib/ai.js", "lib/guard.js", "api/summarize.js", "api/ocr.js", "api/transcribe.js", "api/diet.js", "api/workout.js", "public/js/core/workout.js", "api/ai-status.js", "public/js/core/diet.js", "public/js/core/summarizer.js", "public/js/core/ocr.js", "public/js/core/transcriber.js", "public/js/core/voicecmd.js", "public/js/core/aistatus.js", "public/js/modules/notes/summary.js"];
+const AI_FILES = ["lib/ai.js", "lib/guard.js", "api/summarize.js", "api/ocr.js", "api/transcribe.js", "api/diet.js", "api/workout.js", "api/study.js", "public/js/core/study.js", "public/js/core/workout.js", "api/ai-status.js", "public/js/core/diet.js", "public/js/core/summarizer.js", "public/js/core/ocr.js", "public/js/core/transcriber.js", "public/js/core/voicecmd.js", "public/js/core/aistatus.js", "public/js/modules/notes/summary.js"];
 const FIN = /(^|[^\w.])S\.(tx|recur|cards|budgets|goals|assets|divs)\b|\bS\.settings\.(salary|opening|cashNow)\b|\b(monthTx|totals|cashAvailable|assetVal|netWorth)\s*\(|JSON\.stringify\(\s*S\s*[,)]|\bpushCloud\b|user_data/;
 for (const f of AI_FILES) {
   const p = path.join(root, f);

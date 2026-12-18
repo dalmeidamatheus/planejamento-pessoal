@@ -271,25 +271,31 @@ burpee=>burpee`;
   }
   /* Hábito "Academia": ao completar/finalizar o treino marca o hábito do dia (cria se não existir); ao desfazer, remove só o que o treino marcou. */
   const HABIT_WORDS = ["academia", "treino", "musculacao", "gym"];
-  function gymHabit(create) {
-    let h = S.habits.find((x) => HABIT_WORDS.some((w) => norm(x.name).includes(w)));
-    if (!h && create) { h = { id: uid(), name: "Academia", color: "#16a34a", log: {} }; S.habits.push(h); }
+  /** A rotina (hábito) do tipo "workout". Ordem: a escolhida no hub; qualquer rotina workout; um hábito simples já existente chamado academia/treino/musculação/gym (vira rotina de treino — é ATUALIZADO, não duplicado); senão cria "Treino". */
+  function habit(create = true) {
+    let h = (W().habitId && S.habits.find((x) => x.id === W().habitId)) || S.habits.find((x) => x.type === "workout");
+    if (!h) h = S.habits.find((x) => (!x.type || x.type === "check") && HABIT_WORDS.some((w) => norm(x.name).includes(w)));
+    if (h && h.type !== "workout") h.type = "workout";
+    if (!h && create) { h = { id: uid(), name: "Treino", color: "#1d1c1a", log: {}, type: "workout" }; S.habits.push(h); }
+    if (h) { W().habitId = h.id; h.log = h.log || {}; }
     return h || null;
   }
+  /** Migração: se já existe plano de treino, garante a rotina do tipo workout (aproveitando o hábito "academia" do usuário). */
+  function migrate() { if (W().plan) { habit(true); save(); } }
+  const setDay = (h, date, on) => { if (typeof Routine !== "undefined") Routine.mark(h, date, on); else if (on) h.log[date] = true; else delete h.log[date]; };
   function markHabit(e) {
     if (!e || e.habitMarked) return false;
-    const h = gymHabit(true);
-    h.log = h.log || {};
+    const h = habit(true);
     if (h.log[e.date]) return false; // já estava marcado por outro lado: não é do treino, então não desfazemos depois
-    h.log[e.date] = true;
+    setDay(h, e.date, true);
     e.habitMarked = true;
     if (typeof toast === "function") toast("Hábito " + h.name + " marcado");
     return true;
   }
   function unmarkHabit(e) {
     if (!e || !e.habitMarked) return false;
-    const h = gymHabit(false);
-    if (h && h.log) delete h.log[e.date];
+    const h = habit(false);
+    if (h) setDay(h, e.date, false);
     e.habitMarked = false;
     return true;
   }
@@ -315,6 +321,10 @@ burpee=>burpee`;
     d.exercises.forEach((x) => { const l = (e.ex[x.id] = e.ex[x.id] || { sets: 0, load: "", done: false }); l.sets = x.sets; l.done = true; });
     e.ts = Date.now(); markHabit(e); save();
   }
+  /** Botão "Começar treino": cria o registro do dia (marca o horário de início). */
+  function start(date, dayId) { const e = entry(date, dayId, true); e.started = true; e.t0 = e.t0 || Date.now(); e.ts = Date.now(); save(); return e; }
+  const isStarted = (e) => !!(e && (e.started || Object.values(e.ex).some((l) => l.sets > 0)));
+  const finishedOn = (date) => Object.values(W().log).some((l) => l.date === date && l.finished);
   function finish(date, dayId) { const e = entry(date, dayId, true); e.finished = true; e.ts = Date.now(); markHabit(e); save(); }
   function reopen(date, dayId) { const e = entry(date, dayId); if (e) { e.finished = false; unmarkHabit(e); save(); } }
   function setLoad(date, dayId, ex, v) { const e = entry(date, dayId, true), l = (e.ex[ex.id] = e.ex[ex.id] || { sets: 0, load: "", done: false }); l.load = String(v).slice(0, 12); save(); }
@@ -380,5 +390,5 @@ burpee=>burpee`;
       .map((e) => { const shared = wordsOf(e.name).filter((w) => bw.has(w)).length; return { e, s: (e.equipment === base.equipment ? 3 : 0) + (ptMap[e.id] ? 4 : 0) + (e.category === base.category ? 1 : 0) - (shared >= 3 ? 3 : 0) }; })
       .sort((a, b) => b.s - a.s).slice(0, n).map(({ e }) => ({ e, pt: ptMap[e.id] || null }));
   }
-  return { applyPlan, suggest, ptName, gymHabit, markHabit, unmarkHabit, W, parseLocal, importText, setPlan, loadIndex, byKey, imgUrl, matchOne, search, autoMatch, queryFor, MUSCLE_PT, defaultDay, entry, exLog, progress, tapSet, addSet, completeAll, finish, reopen, setLoad, lastLoad, history, dayOf, updateEx, planOk, key };
+  return { applyPlan, suggest, ptName, habit, gymHabit: habit, migrate, start, isStarted, finishedOn, markHabit, unmarkHabit, W, parseLocal, importText, setPlan, loadIndex, byKey, imgUrl, matchOne, search, autoMatch, queryFor, MUSCLE_PT, defaultDay, entry, exLog, progress, tapSet, addSet, completeAll, finish, reopen, setLoad, lastLoad, history, dayOf, updateEx, planOk, key };
 })();

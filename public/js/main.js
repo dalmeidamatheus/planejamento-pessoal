@@ -2,6 +2,7 @@
 let tickH = null;
 function startApp() {
   try { NoteDoc.migrateAll(); } catch (e) { console.error(e); }
+  try { RoutineUI.migrate(); } catch (e) { console.error(e); }
   loadWatch();
   if (!location.hash || location.hash === "#/") location.hash = "#/home";
   $("#app").innerHTML = "";
